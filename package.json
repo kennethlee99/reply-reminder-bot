@@ -1,0 +1,20 @@
+{
+  "name": "reply-reminder-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Slack bot that DMs people who were @mentioned and have not replied. Cloudflare Workers + D1.",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.4.9",
+    "@cloudflare/workers-types": "^5.20261027.1",
+    "typescript": "^5.9.3",
+    "vitest": "~4.1.12",
+    "wrangler": "^4.154.0"
+  }
+}
