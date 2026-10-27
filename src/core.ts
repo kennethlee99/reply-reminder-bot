@@ -77,8 +77,9 @@ export function compareSlackTs(a: string, b: string): number {
  * must not rely on that. `compareSlackTs` orders message timestamps.
  */
 export function answers(mention: PendingMention, activity: Activity): boolean {
-  // TODO(human): decide whether this activity answers the mention (agreed rule: same user; any later message in the same channel, or any emoji on the mention message)
-  throw new Error("not implemented");
+  if (activity.user !== mention.userId || activity.channel !== mention.channelId) return false;
+  if (activity.kind === "message") return compareSlackTs(activity.ts, mention.mentionTs) > 0;
+  return activity.itemTs === mention.mentionTs;
 }
 
 const localFormatters = new Map<string, Intl.DateTimeFormat>();
