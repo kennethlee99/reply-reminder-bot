@@ -1,3 +1,0 @@
-slack_bolt>=1.18,<2
-python-dotenv>=1.0,<2
-tzdata  # ZoneInfo has no system tz database on Windows
