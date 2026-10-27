@@ -1,0 +1,29 @@
+# Create the app at https://api.slack.com/apps -> Create New App -> From a manifest.
+# Socket Mode needs an app-level token with the connections:write scope.
+# Generate it under Basic Information -> App-Level Tokens after the app exists.
+display_information:
+  name: Reply Reminder
+  description: DMs you when you were @mentioned in a channel and have not replied.
+features:
+  bot_user:
+    display_name: Reply Reminder
+    always_online: true
+oauth_config:
+  scopes:
+    bot:
+      - channels:history
+      - groups:history
+      - chat:write
+      - reactions:read
+      - users:read
+      - im:write
+settings:
+  event_subscriptions:
+    bot_events:
+      - message.channels
+      - message.groups
+  interactivity:
+    is_enabled: false
+  org_deploy_enabled: false
+  socket_mode_enabled: true
+  token_rotation_enabled: false
