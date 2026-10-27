@@ -1,6 +1,6 @@
 # Create the app at https://api.slack.com/apps -> Create New App -> From a manifest.
-# Socket Mode needs an app-level token with the connections:write scope.
-# Generate it under Basic Information -> App-Level Tokens after the app exists.
+# Replace <your-subdomain> with your workers.dev subdomain after `wrangler deploy`.
+# Slack verifies the request URL when you save, so deploy the Worker first.
 display_information:
   name: Reply Reminder
   description: DMs you when you were @mentioned in a channel and have not replied.
@@ -13,17 +13,22 @@ oauth_config:
     bot:
       - channels:history
       - groups:history
+      - channels:read
+      - groups:read
       - chat:write
+      - im:write
       - reactions:read
       - users:read
-      - im:write
 settings:
   event_subscriptions:
+    request_url: https://reply-reminder-bot.<your-subdomain>.workers.dev/slack/events
     bot_events:
       - message.channels
       - message.groups
+      - reaction_added
+      - member_left_channel
   interactivity:
     is_enabled: false
   org_deploy_enabled: false
-  socket_mode_enabled: true
+  socket_mode_enabled: false
   token_rotation_enabled: false

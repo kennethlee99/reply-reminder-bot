@@ -1,6 +1,6 @@
 import type { Schedule } from "./core";
 
-export interface Env {
+export type Env = {
   DB: D1Database;
   SLACK_BOT_TOKEN: string;
   SLACK_SIGNING_SECRET: string;
@@ -9,7 +9,7 @@ export interface Env {
   WORK_END?: string;
   TIMEZONE?: string;
   GAP_HOURS?: string;
-}
+};
 
 export interface Config {
   botToken: string;
