@@ -11,6 +11,7 @@ import {
   parseEnvelope,
   SlackApiError,
   verifySlackSignature,
+  type Post,
   type SlackClient,
   type SlackEvent,
 } from "./slack";
@@ -100,6 +101,12 @@ export async function handleEvent(app: App, event: SlackEvent, botUserId: string
   switch (event.kind) {
     case "message":
       return onMessage(app, event);
+    case "message_edited": {
+      // Link previews also arrive as edits, so only mentions new in this edit count.
+      const before = new Set(extractMentions(event.previousText, event.author));
+      const added = extractMentions(event.text, event.author).filter((id) => !before.has(id));
+      return trackMentions(app, event, added);
+    }
     case "message_deleted":
       return app.store.closeByMessageTs(event.channel, event.deletedTs);
     case "reaction_added":
@@ -127,20 +134,22 @@ async function onActivity(app: App, channel: string, user: string, activity: Act
   await app.store.markAnswered(candidates.filter((mention) => app.answersFn(mention, activity)));
 }
 
-async function onMessage(app: App, event: Extract<SlackEvent, { kind: "message" }>): Promise<void> {
-  try {
-    await onActivity(app, event.channel, event.user, {
-      kind: "message",
-      user: event.user,
-      channel: event.channel,
-      ts: event.ts,
-      ...(event.threadTs === undefined ? {} : { threadTs: event.threadTs }),
-    });
-  } catch (error) {
-    // A failure here must not stop the message's own mentions from being tracked.
-    app.log.error("answer check failed", { channel: event.channel, user: event.user, ...errorFields(error) });
+async function onMessage(app: App, post: Post): Promise<void> {
+  if (!post.fromApp) {
+    try {
+      await onActivity(app, post.channel, post.author, {
+        kind: "message",
+        user: post.author,
+        channel: post.channel,
+        ts: post.ts,
+        ...(post.threadTs === undefined ? {} : { threadTs: post.threadTs }),
+      });
+    } catch (error) {
+      // A failure here must not stop the message's own mentions from being tracked.
+      app.log.error("answer check failed", { channel: post.channel, user: post.author, ...errorFields(error) });
+    }
   }
-  await trackMentions(app, event);
+  await trackMentions(app, post, extractMentions(post.text, post.author));
 }
 
 async function isBot(app: App, userId: string): Promise<boolean | null> {
@@ -157,35 +166,35 @@ async function isBot(app: App, userId: string): Promise<boolean | null> {
   }
 }
 
-async function trackMentions(app: App, event: Extract<SlackEvent, { kind: "message" }>): Promise<void> {
+async function trackMentions(app: App, post: Post, mentioned: readonly string[]): Promise<void> {
   const humans: string[] = [];
-  for (const userId of extractMentions(event.text, event.user)) {
+  for (const userId of mentioned) {
     if ((await isBot(app, userId)) === false) humans.push(userId);
   }
   if (humans.length === 0) return;
 
   let permalink: string | null = null;
   try {
-    permalink = await app.slack.getPermalink(event.channel, event.ts);
+    permalink = await app.slack.getPermalink(post.channel, post.ts);
   } catch (error) {
     if (hasCode(error, CHANNEL_GONE)) {
-      await app.store.closeChannel(event.channel, "channel_unavailable");
+      await app.store.closeChannel(post.channel, "channel_unavailable");
       return;
     }
     // The cron fetches it again when the first reminder is due.
-    app.log.warn("could not fetch permalink", { channel: event.channel, ts: event.ts, ...errorFields(error) });
+    app.log.warn("could not fetch permalink", { channel: post.channel, ts: post.ts, ...errorFields(error) });
   }
 
   const now = app.now();
   const { dueAt, nextGapIndex } = nextDue(now, 0, app.schedule);
-  const threadTs = event.threadTs ?? event.ts;
+  const threadTs = post.threadTs ?? post.ts;
   for (const userId of humans) {
     await app.store.upsertMention({
-      channelId: event.channel,
+      channelId: post.channel,
       threadTs,
       userId,
-      mentionTs: event.ts,
-      authorId: event.user,
+      mentionTs: post.ts,
+      authorId: post.author,
       permalink,
       createdAt: now,
       nextDueAt: dueAt,

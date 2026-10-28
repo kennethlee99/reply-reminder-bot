@@ -192,8 +192,10 @@ export function reminderText(args: {
   permalink: string;
   reminderNumber: number;
 }): string {
+  // A legacy app post has only a bot id (B...), which Slack cannot render as a mention.
+  const author = /^[UW]/.test(args.authorId) ? `<@${args.authorId}>` : "an app";
   return (
-    `You were mentioned by <@${args.authorId}> in <#${args.channelId}>: ${args.permalink}. ` +
+    `You were mentioned by ${author} in <#${args.channelId}>: ${args.permalink}. ` +
     `Reply there or react with any emoji to stop these reminders. (Reminder #${args.reminderNumber})`
   );
 }

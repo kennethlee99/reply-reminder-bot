@@ -5,7 +5,8 @@ A Slack bot that DMs people who were @mentioned in a channel and have not replie
 ## What it does
 
 - It tracks direct user mentions (`<@U...>`) in channels the bot is a member of. It ignores `@here`, `@channel` and usergroups.
-- It skips an author mentioning themself, mentioned bots (including Slackbot), and messages posted by bots. Plain messages, thread broadcasts and messages with files attached are tracked. Edits are not.
+- It tracks mentions in plain messages, thread broadcasts, messages with files attached, and posts by apps and integrations. An edit that adds a mention is tracked too. Mentions the message already had are not, since Slack also reports link previews as edits.
+- It skips an author mentioning themself and mentioned bots (including Slackbot). A post by an app never counts as an answer.
 - There is one pending record per channel, thread and mentioned user. Mentioning the same user again in the same thread restarts that record, even if it was answered or closed.
 - It DMs the mentioned user a link to the message, then repeats on a cycle of gaps (default 2, 3, 4, 3 hours, then 2, 3, ...). There is no maximum count and no age cutoff.
 - It only sends inside the working window: Monday to Friday, 09:00 to 23:00 (end exclusive) in the configured time zone. A reminder that would land outside the window moves to 09:00 on the next workday, and the gap cycle restarts from the first gap.

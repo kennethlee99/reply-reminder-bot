@@ -162,4 +162,10 @@ describe("reminderText", () => {
       "You were mentioned by <@U2> in <#C1>: https://x.test/p. Reply there or react with any emoji to stop these reminders. (Reminder #3)",
     );
   });
+
+  it("names an app that has only a bot id as an app", () => {
+    expect(
+      reminderText({ authorId: "B9", channelId: "C1", permalink: "https://x.test/p", reminderNumber: 1 }),
+    ).toMatch(/^You were mentioned by an app in <#C1>/);
+  });
 });

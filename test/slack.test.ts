@@ -74,7 +74,7 @@ describe("parseEnvelope", () => {
       kind: "event",
       eventId: "Ev1",
       botUserId: "UBOT",
-      event: { kind: "message", user: "U1", channel: "C1", ts: "1.1", text: "hi <@U2>", threadTs: "1.0" },
+      event: { kind: "message", author: "U1", fromApp: false, channel: "C1", ts: "1.1", text: "hi <@U2>", threadTs: "1.0" },
     });
     const broadcast = parseEnvelope(
       wrap({ type: "message", subtype: "thread_broadcast", user: "U1", channel: "C1", ts: "1.2", text: "x" }),
@@ -83,12 +83,37 @@ describe("parseEnvelope", () => {
     const fileShare = parseEnvelope(
       wrap({ type: "message", subtype: "file_share", user: "U1", channel: "C1", ts: "1.3", text: "<@U2> see file" }),
     );
-    expect(fileShare).toMatchObject({ event: { kind: "message", user: "U1", ts: "1.3", text: "<@U2> see file" } });
+    expect(fileShare).toMatchObject({ event: { kind: "message", author: "U1", ts: "1.3", text: "<@U2> see file" } });
   });
 
-  it("ignores bot messages, other subtypes and unrelated events", () => {
+  it("reads app posts, using the bot id when there is no user", () => {
+    expect(
+      parseEnvelope(wrap({ type: "message", bot_id: "B1", user: "UAPP", channel: "C1", ts: "1.1", text: "<@U2>" })),
+    ).toMatchObject({ event: { kind: "message", author: "UAPP", fromApp: true } });
+    expect(
+      parseEnvelope(wrap({ type: "message", subtype: "bot_message", bot_id: "B1", channel: "C1", ts: "1.2", text: "<@U2>" })),
+    ).toMatchObject({ event: { kind: "message", author: "B1", fromApp: true } });
+  });
+
+  it("reads an edit as the edited message plus its previous text", () => {
+    expect(
+      parseEnvelope(
+        wrap({
+          type: "message",
+          subtype: "message_changed",
+          channel: "C1",
+          ts: "2.0",
+          message: { type: "message", user: "U1", ts: "1.1", thread_ts: "1.0", text: "<@U2> <@U3>" },
+          previous_message: { type: "message", user: "U1", ts: "1.1", text: "<@U2>" },
+        }),
+      ),
+    ).toMatchObject({
+      event: { kind: "message_edited", author: "U1", channel: "C1", ts: "1.1", threadTs: "1.0", text: "<@U2> <@U3>", previousText: "<@U2>" },
+    });
+  });
+
+  it("ignores messages with no author, system subtypes and unrelated events", () => {
     const ignored = [
-      { type: "message", bot_id: "B1", user: "U1", channel: "C1", ts: "1.1", text: "x" },
       { type: "message", channel: "C1", ts: "1.1", text: "x" },
       { type: "message", subtype: "message_changed", channel: "C1", ts: "1.1" },
       { type: "message", subtype: "channel_join", user: "U1", channel: "C1", ts: "1.1" },

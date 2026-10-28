@@ -236,8 +236,7 @@ describe("tracking mentions", () => {
     expect(slack.userLookups).not.toContain("USLACKBOT");
   });
 
-  it("ignores messages from bots and edited or other subtype messages", async () => {
-    await deliver({ type: "message", channel: "C1", bot_id: "B1", user: "UA", ts: msgTs(1), text: "<@U1>" });
+  it("ignores messages with no author and system subtype messages", async () => {
     await deliver({ type: "message", channel: "C1", ts: msgTs(2), text: "<@U1>" });
     await deliver({ type: "message", subtype: "message_changed", channel: "C1", ts: msgTs(3) });
     await deliver({ type: "message", subtype: "channel_join", channel: "C1", user: "UA", ts: msgTs(4), text: "<@U1>" });
@@ -249,6 +248,35 @@ describe("tracking mentions", () => {
     expect(await pending("C1", "U1")).toMatchObject([{ mentionTs: msgTs(1), authorId: "UA" }]);
     await deliver({ type: "message", subtype: "file_share", channel: "C1", user: "U1", ts: msgTs(2), text: "" });
     expect(await pending("C1", "U1")).toEqual([]);
+  });
+
+  it("tracks mentions posted by apps, and an app post never answers", async () => {
+    await deliver({ type: "message", channel: "C1", bot_id: "B1", user: "UAPP", ts: msgTs(1), text: "<@U1> build failed" });
+    await deliver({ type: "message", subtype: "bot_message", channel: "C1", bot_id: "B2", ts: msgTs(2), text: "<@U2> alert" });
+    expect(await pending("C1", "U1")).toMatchObject([{ authorId: "UAPP" }]);
+    expect(await pending("C1", "U2")).toMatchObject([{ authorId: "B2" }]);
+    expect(answersFn).not.toHaveBeenCalled();
+  });
+
+  it("tracks a mention added by an edit, but not mentions the message already had", async () => {
+    await message("UA", msgTs(1), "<@U1> please check");
+    await message("U1", msgTs(2), "done");
+    const edit = (text: string, previous: string) =>
+      deliver({
+        type: "message",
+        subtype: "message_changed",
+        channel: "C1",
+        ts: msgTs(3),
+        message: { type: "message", user: "UA", ts: msgTs(1), text },
+        previous_message: { type: "message", user: "UA", ts: msgTs(1), text: previous },
+      });
+
+    await edit("<@U1> please check", "<@U1> please check");
+    expect(await pending("C1", "U1")).toEqual([]);
+
+    await edit("<@U1> <@U2> please check", "<@U1> please check");
+    expect(await pending("C1", "U1")).toEqual([]);
+    expect(await pending("C1", "U2")).toMatchObject([{ mentionTs: msgTs(1), authorId: "UA" }]);
   });
 
   it("keys a thread reply by its thread root and tracks thread broadcasts", async () => {

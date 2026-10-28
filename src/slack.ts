@@ -97,8 +97,22 @@ export async function verifySlackSignature(args: {
   return ok ? "valid" : "invalid";
 }
 
+/**
+ * A message as posted. `author` is the poster's user id, or the bot id for a legacy app post that has no user.
+ * `fromApp` marks posts by bots and integrations.
+ */
+export interface Post {
+  author: string;
+  fromApp: boolean;
+  channel: string;
+  ts: string;
+  threadTs?: string;
+  text: string;
+}
+
 export type SlackEvent =
-  | { kind: "message"; user: string; channel: string; ts: string; threadTs?: string; text: string }
+  | ({ kind: "message" } & Post)
+  | ({ kind: "message_edited"; previousText: string } & Post)
   | { kind: "message_deleted"; channel: string; deletedTs: string }
   | { kind: "reaction_added"; user: string; channel: string; itemTs: string; reaction: string }
   | { kind: "member_left_channel"; user: string; channel: string };
@@ -111,7 +125,24 @@ function str(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined;
 }
 
-const USER_MESSAGE_SUBTYPES: ReadonlySet<unknown> = new Set([undefined, "thread_broadcast", "file_share"]);
+const POST_SUBTYPES: ReadonlySet<unknown> = new Set([undefined, "thread_broadcast", "file_share", "bot_message"]);
+
+function parsePost(raw: unknown, channel: string): Post | null {
+  if (!isRecord(raw) || !POST_SUBTYPES.has(raw.subtype)) return null;
+  const botId = str(raw.bot_id);
+  const author = str(raw.user) ?? botId;
+  const ts = str(raw.ts);
+  if (author === undefined || ts === undefined) return null;
+  const threadTs = str(raw.thread_ts);
+  return {
+    author,
+    fromApp: botId !== undefined,
+    channel,
+    ts,
+    text: typeof raw.text === "string" ? raw.text : "",
+    ...(threadTs === undefined ? {} : { threadTs }),
+  };
+}
 
 function parseEvent(raw: unknown): SlackEvent | null {
   if (!isRecord(raw)) return null;
@@ -123,19 +154,14 @@ function parseEvent(raw: unknown): SlackEvent | null {
         const deletedTs = str(raw.deleted_ts);
         return deletedTs === undefined ? null : { kind: "message_deleted", channel, deletedTs };
       }
-      if (!USER_MESSAGE_SUBTYPES.has(raw.subtype)) return null;
-      const user = str(raw.user);
-      const ts = str(raw.ts);
-      if (raw.bot_id !== undefined || user === undefined || ts === undefined) return null;
-      const threadTs = str(raw.thread_ts);
-      return {
-        kind: "message",
-        user,
-        channel,
-        ts,
-        text: typeof raw.text === "string" ? raw.text : "",
-        ...(threadTs === undefined ? {} : { threadTs }),
-      };
+      if (raw.subtype === "message_changed") {
+        const post = parsePost(raw.message, channel);
+        if (post === null) return null;
+        const previous = isRecord(raw.previous_message) ? raw.previous_message.text : undefined;
+        return { kind: "message_edited", ...post, previousText: typeof previous === "string" ? previous : "" };
+      }
+      const post = parsePost(raw, channel);
+      return post === null ? null : { kind: "message", ...post };
     }
     case "reaction_added": {
       const item = raw.item;
