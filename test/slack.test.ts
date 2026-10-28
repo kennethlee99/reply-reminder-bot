@@ -67,7 +67,7 @@ describe("parseEnvelope", () => {
     });
   });
 
-  it("reads user messages and thread broadcasts", () => {
+  it("reads user messages, thread broadcasts and file shares", () => {
     expect(
       parseEnvelope(wrap({ type: "message", user: "U1", channel: "C1", ts: "1.1", text: "hi <@U2>", thread_ts: "1.0" })),
     ).toEqual({
@@ -80,6 +80,10 @@ describe("parseEnvelope", () => {
       wrap({ type: "message", subtype: "thread_broadcast", user: "U1", channel: "C1", ts: "1.2", text: "x" }),
     );
     expect(broadcast).toMatchObject({ event: { kind: "message", ts: "1.2" } });
+    const fileShare = parseEnvelope(
+      wrap({ type: "message", subtype: "file_share", user: "U1", channel: "C1", ts: "1.3", text: "<@U2> see file" }),
+    );
+    expect(fileShare).toMatchObject({ event: { kind: "message", user: "U1", ts: "1.3", text: "<@U2> see file" } });
   });
 
   it("ignores bot messages, other subtypes and unrelated events", () => {

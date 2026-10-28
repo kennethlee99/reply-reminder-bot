@@ -240,8 +240,15 @@ describe("tracking mentions", () => {
     await deliver({ type: "message", channel: "C1", bot_id: "B1", user: "UA", ts: msgTs(1), text: "<@U1>" });
     await deliver({ type: "message", channel: "C1", ts: msgTs(2), text: "<@U1>" });
     await deliver({ type: "message", subtype: "message_changed", channel: "C1", ts: msgTs(3) });
-    await deliver({ type: "message", subtype: "file_share", channel: "C1", user: "UA", ts: msgTs(4), text: "<@U1>" });
+    await deliver({ type: "message", subtype: "channel_join", channel: "C1", user: "UA", ts: msgTs(4), text: "<@U1>" });
     expect(await statuses()).toEqual([]);
+  });
+
+  it("tracks a mention sent with files, and a reply sent with files answers it", async () => {
+    await deliver({ type: "message", subtype: "file_share", channel: "C1", user: "UA", ts: msgTs(1), text: "<@U1> see attached" });
+    expect(await pending("C1", "U1")).toMatchObject([{ mentionTs: msgTs(1), authorId: "UA" }]);
+    await deliver({ type: "message", subtype: "file_share", channel: "C1", user: "U1", ts: msgTs(2), text: "" });
+    expect(await pending("C1", "U1")).toEqual([]);
   });
 
   it("keys a thread reply by its thread root and tracks thread broadcasts", async () => {

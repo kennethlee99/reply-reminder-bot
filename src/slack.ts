@@ -111,6 +111,8 @@ function str(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined;
 }
 
+const USER_MESSAGE_SUBTYPES: ReadonlySet<unknown> = new Set([undefined, "thread_broadcast", "file_share"]);
+
 function parseEvent(raw: unknown): SlackEvent | null {
   if (!isRecord(raw)) return null;
   switch (raw.type) {
@@ -121,7 +123,7 @@ function parseEvent(raw: unknown): SlackEvent | null {
         const deletedTs = str(raw.deleted_ts);
         return deletedTs === undefined ? null : { kind: "message_deleted", channel, deletedTs };
       }
-      if (raw.subtype !== undefined && raw.subtype !== "thread_broadcast") return null;
+      if (!USER_MESSAGE_SUBTYPES.has(raw.subtype)) return null;
       const user = str(raw.user);
       const ts = str(raw.ts);
       if (raw.bot_id !== undefined || user === undefined || ts === undefined) return null;
